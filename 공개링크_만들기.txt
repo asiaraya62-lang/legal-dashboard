@@ -1,0 +1,84 @@
+========================================
+  법무게시판 현황 대시보드 - 공개 링크 만들기
+========================================
+
+이 대시보드는 "순수 HTML 파일" 입니다.
+  → 서버/파이썬 필요 없음
+  → GitHub Pages 또는 Netlify에 올리면 전체 기능 그대로 작동
+  → 차트, 테이블, 검색/필터 모두 정상 동작
+
+
+파일 위치:
+  C:\Users\ATEC\Desktop\ai교육자료\법무대시보드\index.html
+  (이 index.html 파일 하나만 올리면 됩니다)
+
+
+========================================
+  방법 A. Netlify Drop  ← 가장 빠름 (1분, 추천)
+========================================
+
+  계정 없이도 즉시 공개 주소가 생깁니다.
+
+  1) 인터넷에서 접속:  https://app.netlify.com/drop
+
+  2) 아래 폴더를 통째로 끌어다(드래그) 화면에 놓기:
+       C:\Users\ATEC\Desktop\ai교육자료\법무대시보드
+
+  3) 몇 초 뒤 공개 주소 생성 (예):
+       https://random-name-12345.netlify.app
+
+  4) (선택) 무료 가입(GitHub 로그인) 후 "Claim" 하면
+     주소가 영구 보관됩니다. 안 하면 임시 링크입니다.
+
+  ※ 주소 이름은 Netlify 사이트 설정에서 바꿀 수 있습니다.
+
+
+========================================
+  방법 B. GitHub Pages  ← 영구 주소, 기존 계정 사용
+========================================
+
+  GitHub 계정: asiaraya62-lang (기존 사용 계정)
+
+  1) 새 저장소 만들기
+       https://github.com/new
+       Repository name:  legal-dashboard
+       Public 선택 → Create repository
+
+  2) 파일 업로드
+       만든 저장소 → "Add file" → "Upload files"
+       아래 파일을 드래그:
+         C:\Users\ATEC\Desktop\ai교육자료\법무대시보드\index.html
+       → "Commit changes"
+
+  3) Pages 켜기
+       Settings → Pages
+         Source: Deploy from a branch
+         Branch: main
+         Folder: / (root)
+       → Save
+
+  4) 1~3분 후 공개 주소:
+       https://asiaraya62-lang.github.io/legal-dashboard/
+
+       → 내일도, 언제든 이 주소로 열람 가능합니다.
+
+
+========================================
+  방법 C. 내 PC에서만 보기 (인터넷 불필요)
+========================================
+
+  C:\Users\ATEC\Desktop\ai교육자료\법무대시보드\법무대시보드 열기.bat
+  → 더블클릭하면 브라우저에서 열립니다.
+
+
+========================================
+  요약
+========================================
+
+  | 목적                | 방법          | 주소 예시 |
+  |---------------------|---------------|-----------|
+  | 가장 빠른 공개링크  | Netlify Drop  | xxx.netlify.app |
+  | 영구 공개링크       | GitHub Pages  | asiaraya62-lang.github.io/legal-dashboard |
+  | 내 PC에서만         | .bat 실행     | 로컬 파일 |
+
+========================================
