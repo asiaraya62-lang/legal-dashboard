@@ -6,6 +6,7 @@
   <title>에이텍그룹 · 법무게시판 현황 대시보드</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet" />
@@ -35,13 +36,14 @@
     .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px -8px rgba(15,29,56,.35); }
     .fade-in { animation: fadeIn .5s ease both; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .toast { animation: slideUp .3s ease; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
   </style>
 </head>
 <body class="bg-gray-100 text-navy-900 min-h-screen">
 
-  <!-- 상단 헤더 -->
   <header class="bg-navy-800 text-white shadow-lg">
-    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <div class="w-11 h-11 rounded-xl bg-navy-600 flex items-center justify-center shadow-inner">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-navy-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -53,27 +55,43 @@
           <p class="text-xs text-navy-200">LegalOps Dashboard · 에이텍그룹 법무팀</p>
         </div>
       </div>
-      <div class="flex items-center gap-4">
-        <div class="hidden md:flex items-center gap-2 text-sm">
-          <select id="periodSelect" class="bg-navy-700 border border-navy-600 text-navy-100 text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-navy-400">
-            <option value="2026">2026년</option>
-            <option value="2025">2025년</option>
-          </select>
-        </div>
-        <div class="text-right hidden sm:block">
+      <div class="flex flex-wrap items-center gap-2 md:gap-3">
+        <select id="periodSelect" class="bg-navy-700 border border-navy-600 text-navy-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy-400">
+          <option value="all">전체 연도</option>
+        </select>
+        <button id="downloadTemplateBtn" type="button" class="text-sm bg-navy-700 hover:bg-navy-600 border border-navy-600 text-navy-100 px-3 py-2 rounded-lg transition-colors">
+          양식 다운로드
+        </button>
+        <label class="cursor-pointer text-sm bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          엑셀 업로드
+          <input id="excelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+        </label>
+        <button id="resetDataBtn" type="button" class="text-sm bg-navy-700 hover:bg-navy-600 border border-navy-600 text-navy-200 px-3 py-2 rounded-lg transition-colors hidden">
+          샘플로 되돌리기
+        </button>
+        <div class="text-right hidden lg:block">
           <p class="text-sm font-medium" id="todayLabel">—</p>
           <p class="text-xs text-navy-300">법무담당 임원실</p>
         </div>
-        <div class="w-9 h-9 rounded-full bg-navy-500 flex items-center justify-center text-sm font-bold border-2 border-navy-300">임원</div>
       </div>
     </div>
   </header>
 
+  <!-- 데이터 소스 안내 -->
+  <div id="dataSourceBar" class="bg-navy-100 border-b border-navy-200">
+    <div class="max-w-7xl mx-auto px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div class="flex items-center gap-2">
+        <span id="dataSourceBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-700">샘플 데이터</span>
+        <span id="dataSourceText" class="text-navy-700">더미 데이터로 표시 중 · 엑셀 업로드 시 실제 데이터로 전환됩니다</span>
+      </div>
+      <button id="formatHelpBtn" type="button" class="text-navy-600 hover:text-navy-800 underline text-xs">엑셀 양식 안내</button>
+    </div>
+  </div>
+
   <main class="max-w-7xl mx-auto px-6 py-8 space-y-8">
 
-    <!-- KPI 카드 -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 fade-in">
-      <!-- 총 접수 -->
       <div class="kpi-card bg-white rounded-2xl p-5 border border-gray-200 shadow-sm">
         <div class="flex items-start justify-between">
           <div>
@@ -84,9 +102,8 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-navy-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
           </div>
         </div>
-        <p class="text-xs text-gray-400 mt-3"><span class="text-emerald-600 font-semibold">▲ 8.2%</span> 전월 대비</p>
+        <p class="text-xs text-gray-400 mt-3" id="kpiTotalNote">선택 연도 기준</p>
       </div>
-      <!-- 답변 완료 -->
       <div class="kpi-card bg-white rounded-2xl p-5 border border-gray-200 shadow-sm">
         <div class="flex items-start justify-between">
           <div>
@@ -97,9 +114,8 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           </div>
         </div>
-        <p class="text-xs text-gray-400 mt-3"><span class="text-emerald-600 font-semibold">▲ 5.1%</span> 전월 대비</p>
+        <p class="text-xs text-gray-400 mt-3">진행상태 = 답변 완료</p>
       </div>
-      <!-- 진행 중 -->
       <div class="kpi-card bg-white rounded-2xl p-5 border border-gray-200 shadow-sm">
         <div class="flex items-start justify-between">
           <div>
@@ -110,9 +126,8 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           </div>
         </div>
-        <p class="text-xs text-gray-400 mt-3"><span class="text-amber-500 font-semibold">●</span> 처리 대기 포함</p>
+        <p class="text-xs text-gray-400 mt-3">진행 중 · 검토 대기 포함</p>
       </div>
-      <!-- 처리율 -->
       <div class="kpi-card bg-navy-800 rounded-2xl p-5 border border-navy-700 shadow-sm text-white">
         <div class="flex items-start justify-between">
           <div>
@@ -129,9 +144,7 @@
       </div>
     </section>
 
-    <!-- 차트 영역 -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 fade-in">
-      <!-- 도넛 차트 -->
       <div class="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm lg:col-span-1">
         <div class="flex items-center justify-between mb-4">
           <h2 class="font-bold text-navy-800">카테고리별 접수 현황</h2>
@@ -142,8 +155,6 @@
         </div>
         <div id="categoryLegend" class="mt-4 space-y-2"></div>
       </div>
-
-      <!-- 선 그래프 -->
       <div class="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm lg:col-span-2">
         <div class="flex items-center justify-between mb-4">
           <h2 class="font-bold text-navy-800">월별 접수 및 처리 추이</h2>
@@ -158,7 +169,6 @@
       </div>
     </section>
 
-    <!-- 데이터 테이블 -->
     <section class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden fade-in">
       <div class="px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -172,11 +182,6 @@
           </div>
           <select id="categoryFilter" class="text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy-300">
             <option value="">전체 카테고리</option>
-            <option>계약 검토</option>
-            <option>인수합병(M&A)</option>
-            <option>소송/분쟁</option>
-            <option>공정거래</option>
-            <option>일반 자문</option>
           </select>
         </div>
       </div>
@@ -204,185 +209,365 @@
     </section>
   </main>
 
+  <!-- 양식 안내 모달 -->
+  <div id="formatModal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-navy-800 text-lg">엑셀 양식 안내</h3>
+        <button id="closeModalBtn" type="button" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+      </div>
+      <p class="text-sm text-gray-600 mb-3">첫 번째 시트에 아래 컬럼명을 <b>1행 헤더</b>로 넣어주세요.</p>
+      <div class="bg-gray-50 rounded-lg p-3 text-xs font-mono text-navy-800 overflow-x-auto mb-4">
+        접수번호 | 안건명 | 요청부서 | 카테고리 | 진행상태 | 중요도 | 접수일 | 완료일(선택)
+      </div>
+      <ul class="text-sm text-gray-600 space-y-2 mb-5">
+        <li><b>카테고리</b>: 계약 검토, 인수합병(M&A), 소송/분쟁, 공정거래, 일반 자문</li>
+        <li><b>진행상태</b>: 답변 완료, 진행 중, 검토 대기</li>
+        <li><b>중요도</b>: 높음, 보통, 낮음</li>
+        <li><b>접수일·완료일</b>: 2026-03-15 또는 엑셀 날짜 형식</li>
+        <li><b>완료일</b>은 월별 처리 추이에 사용됩니다 (없으면 답변 완료 건의 접수일 사용)</li>
+      </ul>
+      <button id="downloadTemplateModalBtn" type="button" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-lg text-sm font-medium">
+        샘플 양식 다운로드 (.xlsx)
+      </button>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-6 right-6 hidden toast bg-navy-800 text-white px-4 py-3 rounded-xl shadow-lg text-sm max-w-sm z-50"></div>
+
   <script>
-    // ===== 더미 데이터 =====
     const CATEGORIES = ['계약 검토', '인수합병(M&A)', '소송/분쟁', '공정거래', '일반 자문'];
     const CATEGORY_COLORS = ['#1f3a6e', '#2f4d8a', '#4d6ca8', '#8098c4', '#b3c4df'];
+    const MONTHS = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+    const STORAGE_KEY = 'legal-dashboard-data-v1';
 
-    const categoryData = [142, 38, 47, 29, 96]; // 카테고리별 접수 건수
+    const COLUMN_MAP = {
+      id: ['접수번호', '번호', 'id', 'ID'],
+      subject: ['안건명', '제목', '건명', 'subject'],
+      dept: ['요청부서', '부서', 'dept', 'department'],
+      category: ['카테고리', '분류', 'category'],
+      status: ['진행상태', '상태', 'status'],
+      priority: ['중요도', 'priority'],
+      date: ['접수일', '접수일자', 'date', 'received'],
+      doneDate: ['완료일', '처리일', '답변일', 'done', 'completed']
+    };
 
-    const months = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
-    const received = [28, 31, 26, 35, 42, 38, 44, 39, 47, 41, 36, 45];
-    const processed = [24, 29, 25, 30, 38, 35, 40, 36, 41, 38, 33, 39];
+    let allRows = [];
+    let filteredRows = [];
+    let categoryChart = null;
+    let trendChart = null;
+    let dataSource = { type: 'sample', fileName: null };
 
-    const DEPARTMENTS = ['경영기획팀','구매팀','영업1팀','해외사업부','인사팀','재무팀','신사업개발팀','생산관리팀','마케팅팀','IT전략팀'];
-    const STATUSES = ['답변 완료','진행 중','검토 대기'];
-    const PRIORITIES = ['높음','보통','낮음'];
+    function pad(n) { return String(n).padStart(4, '0'); }
+    function randItem(a) { return a[Math.floor(Math.random() * a.length)]; }
 
-    const SUBJECTS = [
-      '해외 공급사 NDA 검토 요청','합작법인 설립 주주간 계약 자문','경쟁사 특허 침해 대응 검토',
-      '대리점 표준계약서 개정 검토','M&A 실사 법률 리스크 검토','하도급법 위반 여부 자문',
-      '브랜드 상표권 분쟁 대응','임직원 취업규칙 개정 자문','데이터 처리 위수탁 계약 검토',
-      '공정위 자료제출 명령 대응','부동산 임대차 계약 검토','클라우드 서비스 이용약관 검토',
-      '해외법인 지분 양수도 계약 자문','협력사 손해배상 청구 대응','개인정보 국외이전 적법성 검토',
-      '신규 사업 인허가 법률 검토','기술이전 라이선스 계약 검토','광고 표시 규제 준수 자문',
-      '주주총회 안건 적법성 검토','물품 공급계약 분쟁 조정','전직 임원 경업금지 위반 검토',
-      '공동개발(JDA) 계약 조건 자문','리콜 관련 법적 책임 검토','대규모 유통업법 준수 점검'
-    ];
+    function fmtDate(d) {
+      if (!d || isNaN(d.getTime())) return '-';
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
 
-    function pad(n){ return String(n).padStart(4,'0'); }
-    function randItem(a){ return a[Math.floor(Math.random()*a.length)]; }
+    function showToast(msg, isError) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed bottom-6 right-6 toast px-4 py-3 rounded-xl shadow-lg text-sm max-w-sm z-50 ' + (isError ? 'bg-red-600 text-white' : 'bg-navy-800 text-white');
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3500);
+    }
 
-    // 상태 분포를 통계와 맞추기 위해 가중치 부여
-    const statusWeighted = ['답변 완료','답변 완료','답변 완료','진행 중','진행 중','검토 대기'];
+    function normalizeStatus(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '검토 대기';
+      if (/완료|답변|종결|closed|done/i.test(s)) return '답변 완료';
+      if (/진행|처리중|progress/i.test(s)) return '진행 중';
+      if (/대기|검토|pending/i.test(s)) return '검토 대기';
+      return s;
+    }
 
-    function buildRows(){
+    function normalizePriority(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '보통';
+      if (/높|high|상/i.test(s)) return '높음';
+      if (/낮|low|하/i.test(s)) return '낮음';
+      return '보통';
+    }
+
+    function normalizeCategory(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '일반 자문';
+      const found = CATEGORIES.find(c => c === s || s.includes(c.replace('(M&A)', '')) || c.includes(s));
+      if (found) return found;
+      if (/계약|contract/i.test(s)) return '계약 검토';
+      if (/m&a|인수|합병/i.test(s)) return '인수합병(M&A)';
+      if (/소송|분쟁|litigation/i.test(s)) return '소송/분쟁';
+      if (/공정|fair/i.test(s)) return '공정거래';
+      return '일반 자문';
+    }
+
+    function parseExcelDate(val) {
+      if (val == null || val === '') return null;
+      if (val instanceof Date && !isNaN(val.getTime())) return val;
+      if (typeof val === 'number') {
+        const d = XLSX.SSF.parse_date_code(val);
+        if (d) return new Date(d.y, d.m - 1, d.d);
+      }
+      const str = String(val).trim();
+      const m = str.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+      if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+      const d2 = new Date(str);
+      return isNaN(d2.getTime()) ? null : d2;
+    }
+
+    function findColumn(row, keys) {
+      for (const k of keys) {
+        if (row[k] != null && row[k] !== '') return row[k];
+      }
+      const lower = Object.keys(row).reduce((acc, key) => { acc[key.toLowerCase().replace(/\s/g, '')] = key; return acc; }, {});
+      for (const k of keys) {
+        const hit = lower[k.toLowerCase().replace(/\s/g, '')];
+        if (hit && row[hit] != null && row[hit] !== '') return row[hit];
+      }
+      return '';
+    }
+
+    function buildSampleRows() {
+      const DEPARTMENTS = ['경영기획팀','구매팀','영업1팀','해외사업부','인사팀','재무팀','신사업개발팀','생산관리팀','마케팅팀','IT전략팀'];
+      const PRIORITIES = ['높음','보통','낮음'];
+      const statusWeighted = ['답변 완료','답변 완료','답변 완료','진행 중','진행 중','검토 대기'];
+      const SUBJECTS = [
+        '해외 공급사 NDA 검토 요청','합작법인 설립 주주간 계약 자문','경쟁사 특허 침해 대응 검토',
+        '대리점 표준계약서 개정 검토','M&A 실사 법률 리스크 검토','하도급법 위반 여부 자문',
+        '브랜드 상표권 분쟁 대응','임직원 취업규칙 개정 자문','데이터 처리 위수탁 계약 검토',
+        '공정위 자료제출 명령 대응','부동산 임대차 계약 검토','클라우드 서비스 이용약관 검토',
+        '해외법인 지분 양수도 계약 자문','협력사 손해배상 청구 대응','개인정보 국외이전 적법성 검토',
+        '신규 사업 인허가 법률 검토','기술이전 라이선스 계약 검토','광고 표시 규제 준수 자문',
+        '주주총회 안건 적법성 검토','물품 공급계약 분쟁 조정','전직 임원 경업금지 위반 검토',
+        '공동개발(JDA) 계약 조건 자문','리콜 관련 법적 책임 검토','대규모 유통업법 준수 점검'
+      ];
+      const today = new Date();
       const rows = [];
-      const today = new Date(2026, 5, 30); // 2026-06-30
       for (let i = 0; i < SUBJECTS.length; i++) {
         const d = new Date(today);
-        d.setDate(d.getDate() - Math.floor(Math.random()*45));
+        d.setDate(d.getDate() - Math.floor(Math.random() * 180));
+        const status = randItem(statusWeighted);
+        const done = status === '답변 완료' ? new Date(d.getTime() + (Math.random() * 20 + 3) * 86400000) : null;
         rows.push({
-          id: 'LG-2026-' + pad(SUBJECTS.length - i + 1100),
+          id: 'LG-' + d.getFullYear() + '-' + pad(SUBJECTS.length - i + 1100),
           subject: SUBJECTS[i],
           dept: randItem(DEPARTMENTS),
           category: randItem(CATEGORIES),
-          status: randItem(statusWeighted),
+          status,
           priority: randItem(PRIORITIES),
-          date: d
+          date: d,
+          doneDate: done
         });
       }
-      return rows.sort((a,b)=> b.date - a.date);
-    }
-    const ROWS = buildRows();
-
-    function fmtDate(d){
-      return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+      return rows.sort((a, b) => b.date - a.date);
     }
 
-    // ===== KPI 계산 =====
-    const totalReceived = categoryData.reduce((a,b)=>a+b,0);
-    const totalDone = Math.round(totalReceived * 0.78);
-    const totalProgress = totalReceived - totalDone;
-    const rate = Math.round((totalDone / totalReceived) * 1000) / 10;
+    function parseExcelRows(arrayBuffer) {
+      const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+      if (!json.length) throw new Error('시트에 데이터가 없습니다.');
 
-    function animateCount(el, target, suffix){
-      let cur = 0;
-      const step = Math.max(1, Math.ceil(target / 40));
-      const t = setInterval(()=>{
-        cur += step;
-        if (cur >= target){ cur = target; clearInterval(t); }
-        el.textContent = cur;
-      }, 20);
+      const rows = [];
+      json.forEach((row, idx) => {
+        const subject = findColumn(row, COLUMN_MAP.subject);
+        if (!subject) return;
+
+        const date = parseExcelDate(findColumn(row, COLUMN_MAP.date));
+        if (!date) throw new Error((idx + 2) + '행: 접수일 형식을 확인해주세요.');
+
+        const idVal = findColumn(row, COLUMN_MAP.id);
+        rows.push({
+          id: idVal || ('LG-' + date.getFullYear() + '-' + pad(idx + 1)),
+          subject: String(subject),
+          dept: String(findColumn(row, COLUMN_MAP.dept) || '-'),
+          category: normalizeCategory(findColumn(row, COLUMN_MAP.category)),
+          status: normalizeStatus(findColumn(row, COLUMN_MAP.status)),
+          priority: normalizePriority(findColumn(row, COLUMN_MAP.priority)),
+          date,
+          doneDate: parseExcelDate(findColumn(row, COLUMN_MAP.doneDate))
+        });
+      });
+
+      if (!rows.length) throw new Error('유효한 데이터 행이 없습니다. 안건명·접수일을 확인해주세요.');
+      return rows.sort((a, b) => b.date - a.date);
     }
 
-    document.getElementById('todayLabel').textContent = '2026. 06. 30 (화)';
-    animateCount(document.getElementById('kpiTotal'), totalReceived);
-    animateCount(document.getElementById('kpiDone'), totalDone);
-    animateCount(document.getElementById('kpiProgress'), totalProgress);
-    (function(){
-      const el = document.getElementById('kpiRate');
-      let cur = 0;
-      const t = setInterval(()=>{
-        cur += 1.5;
-        if (cur >= rate){ cur = rate; clearInterval(t); }
-        el.textContent = cur.toFixed(1);
-      }, 25);
-      setTimeout(()=>{ document.getElementById('kpiRateBar').style.width = rate + '%'; }, 200);
-    })();
+    function getSelectedYear() {
+      return document.getElementById('periodSelect').value;
+    }
 
-    // ===== 도넛 차트 =====
-    new Chart(document.getElementById('categoryChart'), {
-      type: 'doughnut',
-      data: {
-        labels: CATEGORIES,
-        datasets: [{ data: categoryData, backgroundColor: CATEGORY_COLORS, borderColor: '#fff', borderWidth: 3, hoverOffset: 8 }]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, cutout: '62%',
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: '#0f1d38', padding: 12, cornerRadius: 8,
-            callbacks: { label: (c)=> ' ' + c.label + ': ' + c.parsed + '건 (' + (c.parsed/totalReceived*100).toFixed(1) + '%)' }
+    function filterByYear(rows) {
+      const y = getSelectedYear();
+      if (y === 'all') return rows;
+      return rows.filter(r => r.date && r.date.getFullYear() === +y);
+    }
+
+    function computeStats(rows) {
+      const total = rows.length;
+      const done = rows.filter(r => r.status === '답변 완료').length;
+      const progress = total - done;
+      const rate = total ? Math.round((done / total) * 1000) / 10 : 0;
+
+      const categoryData = CATEGORIES.map(c => rows.filter(r => r.category === c).length);
+      const extraCategories = [...new Set(rows.map(r => r.category).filter(c => !CATEGORIES.includes(c)))];
+
+      const received = Array(12).fill(0);
+      const processed = Array(12).fill(0);
+      const year = getSelectedYear() === 'all' ? new Date().getFullYear() : +getSelectedYear();
+
+      rows.forEach(r => {
+        if (r.date) {
+          const y = r.date.getFullYear();
+          if (getSelectedYear() === 'all' || y === year) {
+            received[r.date.getMonth()]++;
           }
         }
-      }
-    });
-
-    // 도넛 범례 직접 생성
-    const legendEl = document.getElementById('categoryLegend');
-    CATEGORIES.forEach((c, i)=>{
-      const pct = (categoryData[i]/totalReceived*100).toFixed(1);
-      legendEl.insertAdjacentHTML('beforeend', `
-        <div class="flex items-center justify-between text-sm">
-          <span class="flex items-center gap-2 text-gray-600"><span class="w-3 h-3 rounded-sm inline-block" style="background:${CATEGORY_COLORS[i]}"></span>${c}</span>
-          <span class="text-gray-500"><b class="text-navy-800">${categoryData[i]}</b> 건 · ${pct}%</span>
-        </div>`);
-    });
-
-    // ===== 선 그래프 =====
-    const ctx = document.getElementById('trendChart').getContext('2d');
-    const gradRecv = ctx.createLinearGradient(0,0,0,280);
-    gradRecv.addColorStop(0,'rgba(31,58,110,.25)'); gradRecv.addColorStop(1,'rgba(31,58,110,0)');
-    const gradProc = ctx.createLinearGradient(0,0,0,280);
-    gradProc.addColorStop(0,'rgba(16,185,129,.20)'); gradProc.addColorStop(1,'rgba(16,185,129,0)');
-
-    new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: months,
-        datasets: [
-          { label: '접수', data: received, borderColor: '#1f3a6e', backgroundColor: gradRecv, fill: true, tension: .35, borderWidth: 2.5, pointBackgroundColor: '#1f3a6e', pointRadius: 3, pointHoverRadius: 5 },
-          { label: '처리', data: processed, borderColor: '#10b981', backgroundColor: gradProc, fill: true, tension: .35, borderWidth: 2.5, pointBackgroundColor: '#10b981', pointRadius: 3, pointHoverRadius: 5 }
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        interaction: { intersect: false, mode: 'index' },
-        plugins: {
-          legend: { display: false },
-          tooltip: { backgroundColor: '#0f1d38', padding: 12, cornerRadius: 8, callbacks: { label: (c)=> ' ' + c.dataset.label + ': ' + c.parsed.y + '건' } }
-        },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: '#64748b' } },
-          y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { color: '#64748b', stepSize: 10 } }
+        if (r.status === '답변 완료') {
+          const d = r.doneDate || r.date;
+          if (d) {
+            const y = d.getFullYear();
+            if (getSelectedYear() === 'all' || y === year) {
+              processed[d.getMonth()]++;
+            }
+          }
         }
-      }
-    });
+      });
 
-    // ===== 테이블 렌더링 =====
-    function statusBadge(s){
+      return { total, done, progress, rate, categoryData, extraCategories, received, processed };
+    }
+
+    function updatePeriodOptions(rows) {
+      const sel = document.getElementById('periodSelect');
+      const current = sel.value;
+      const years = [...new Set(rows.map(r => r.date.getFullYear()))].sort((a, b) => b - a);
+      sel.innerHTML = '<option value="all">전체 연도</option>' + years.map(y => `<option value="${y}">${y}년</option>`).join('');
+      if ([...sel.options].some(o => o.value === current)) sel.value = current;
+      else if (years.length) sel.value = String(years[0]);
+    }
+
+    function updateCategoryFilter(rows) {
+      const sel = document.getElementById('categoryFilter');
+      const current = sel.value;
+      const cats = [...new Set(rows.map(r => r.category))].sort();
+      sel.innerHTML = '<option value="">전체 카테고리</option>' + cats.map(c => `<option>${c}</option>`).join('');
+      if ([...sel.options].some(o => o.value === current)) sel.value = current;
+    }
+
+    function setKpi(id, value, decimals) {
+      document.getElementById(id).textContent = decimals != null ? value.toFixed(decimals) : value;
+    }
+
+    function updateKpis(stats) {
+      setKpi('kpiTotal', stats.total);
+      setKpi('kpiDone', stats.done);
+      setKpi('kpiProgress', stats.progress);
+      setKpi('kpiRate', stats.rate, 1);
+      document.getElementById('kpiRateBar').style.width = stats.rate + '%';
+      const y = getSelectedYear();
+      document.getElementById('kpiTotalNote').textContent = y === 'all' ? '전체 연도 기준' : y + '년 기준';
+    }
+
+    function renderCategoryLegend(stats, total) {
+      const legendEl = document.getElementById('categoryLegend');
+      legendEl.innerHTML = '';
+      CATEGORIES.forEach((c, i) => {
+        const count = stats.categoryData[i];
+        const pct = total ? (count / total * 100).toFixed(1) : '0.0';
+        legendEl.insertAdjacentHTML('beforeend', `
+          <div class="flex items-center justify-between text-sm">
+            <span class="flex items-center gap-2 text-gray-600"><span class="w-3 h-3 rounded-sm inline-block" style="background:${CATEGORY_COLORS[i]}"></span>${c}</span>
+            <span class="text-gray-500"><b class="text-navy-800">${count}</b> 건 · ${pct}%</span>
+          </div>`);
+      });
+    }
+
+    function updateCharts(stats) {
+      const total = stats.total || 1;
+      if (categoryChart) categoryChart.destroy();
+      if (trendChart) trendChart.destroy();
+
+      categoryChart = new Chart(document.getElementById('categoryChart'), {
+        type: 'doughnut',
+        data: {
+          labels: CATEGORIES,
+          datasets: [{ data: stats.categoryData, backgroundColor: CATEGORY_COLORS, borderColor: '#fff', borderWidth: 3, hoverOffset: 8 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '62%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f1d38', padding: 12, cornerRadius: 8,
+              callbacks: { label: (c) => ' ' + c.label + ': ' + c.parsed + '건 (' + (c.parsed / total * 100).toFixed(1) + '%)' }
+            }
+          }
+        }
+      });
+
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      const gradRecv = ctx.createLinearGradient(0, 0, 0, 280);
+      gradRecv.addColorStop(0, 'rgba(31,58,110,.25)'); gradRecv.addColorStop(1, 'rgba(31,58,110,0)');
+      const gradProc = ctx.createLinearGradient(0, 0, 0, 280);
+      gradProc.addColorStop(0, 'rgba(16,185,129,.20)'); gradProc.addColorStop(1, 'rgba(16,185,129,0)');
+
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: MONTHS,
+          datasets: [
+            { label: '접수', data: stats.received, borderColor: '#1f3a6e', backgroundColor: gradRecv, fill: true, tension: .35, borderWidth: 2.5, pointBackgroundColor: '#1f3a6e', pointRadius: 3, pointHoverRadius: 5 },
+            { label: '처리', data: stats.processed, borderColor: '#10b981', backgroundColor: gradProc, fill: true, tension: .35, borderWidth: 2.5, pointBackgroundColor: '#10b981', pointRadius: 3, pointHoverRadius: 5 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { intersect: false, mode: 'index' },
+          plugins: {
+            legend: { display: false },
+            tooltip: { backgroundColor: '#0f1d38', padding: 12, cornerRadius: 8, callbacks: { label: (c) => ' ' + c.dataset.label + ': ' + c.parsed.y + '건' } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#64748b' } },
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { color: '#64748b', stepSize: 1 } }
+          }
+        }
+      });
+
+      renderCategoryLegend(stats, total);
+    }
+
+    function statusBadge(s) {
       const map = {
         '답변 완료': 'bg-emerald-50 text-emerald-700 border-emerald-200',
         '진행 중': 'bg-amber-50 text-amber-700 border-amber-200',
         '검토 대기': 'bg-gray-100 text-gray-600 border-gray-200'
       };
-      return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${map[s]}">${s}</span>`;
+      return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${map[s] || map['검토 대기']}">${s}</span>`;
     }
-    function priorityBadge(p){
-      const map = {
-        '높음': 'text-red-600',
-        '보통': 'text-navy-600',
-        '낮음': 'text-gray-400'
-      };
-      const dot = { '높음':'bg-red-500', '보통':'bg-navy-500', '낮음':'bg-gray-300' };
-      return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold ${map[p]}"><span class="w-2 h-2 rounded-full ${dot[p]}"></span>${p}</span>`;
+
+    function priorityBadge(p) {
+      const map = { '높음': 'text-red-600', '보통': 'text-navy-600', '낮음': 'text-gray-400' };
+      const dot = { '높음': 'bg-red-500', '보통': 'bg-navy-500', '낮음': 'bg-gray-300' };
+      return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold ${map[p] || map['보통']}"><span class="w-2 h-2 rounded-full ${dot[p] || dot['보통']}"></span>${p}</span>`;
     }
-    function catBadge(c){
-      const i = CATEGORIES.indexOf(c);
+
+    function catBadge(c) {
+      let i = CATEGORIES.indexOf(c);
+      if (i < 0) i = 4;
       return `<span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium" style="background:${CATEGORY_COLORS[i]}1a;color:${CATEGORY_COLORS[i]}">${c}</span>`;
     }
 
-    const tbody = document.getElementById('tableBody');
-    const emptyRow = document.getElementById('emptyRow');
-    const rowCount = document.getElementById('rowCount');
-
-    function render(list){
+    function renderTable(list) {
+      const tbody = document.getElementById('tableBody');
+      const emptyRow = document.getElementById('emptyRow');
       tbody.innerHTML = '';
-      if (!list.length){ emptyRow.classList.remove('hidden'); }
-      else { emptyRow.classList.add('hidden'); }
-      list.forEach(r=>{
+      if (!list.length) emptyRow.classList.remove('hidden');
+      else emptyRow.classList.add('hidden');
+      list.forEach(r => {
         tbody.insertAdjacentHTML('beforeend', `
           <tr class="hover:bg-navy-50/50 transition-colors">
             <td class="px-6 py-3.5 font-mono text-xs text-gray-500 whitespace-nowrap">${r.id}</td>
@@ -394,24 +579,160 @@
             <td class="px-6 py-3.5 text-gray-500 whitespace-nowrap">${fmtDate(r.date)}</td>
           </tr>`);
       });
-      rowCount.textContent = '총 ' + list.length + '건 표시';
+      document.getElementById('rowCount').textContent = '총 ' + list.length + '건 표시';
     }
-    render(ROWS);
 
-    // ===== 검색·필터 =====
-    const searchInput = document.getElementById('searchInput');
-    const categoryFilter = document.getElementById('categoryFilter');
-    function applyFilter(){
-      const q = searchInput.value.trim().toLowerCase();
-      const cat = categoryFilter.value;
-      render(ROWS.filter(r=>{
+    function applyTableFilter() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const cat = document.getElementById('categoryFilter').value;
+      filteredRows = filterByYear(allRows).filter(r => {
         const matchQ = !q || r.subject.toLowerCase().includes(q) || r.dept.toLowerCase().includes(q);
         const matchC = !cat || r.category === cat;
         return matchQ && matchC;
+      });
+      renderTable(filteredRows);
+    }
+
+    function updateDataSourceUI() {
+      const badge = document.getElementById('dataSourceBadge');
+      const text = document.getElementById('dataSourceText');
+      const resetBtn = document.getElementById('resetDataBtn');
+      if (dataSource.type === 'excel') {
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800';
+        badge.textContent = '엑셀 데이터';
+        text.textContent = dataSource.fileName + ' · ' + allRows.length + '건 로드됨 (브라우저에 저장됨)';
+        resetBtn.classList.remove('hidden');
+      } else {
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-700';
+        badge.textContent = '샘플 데이터';
+        text.textContent = '더미 데이터로 표시 중 · 엑셀 업로드 시 실제 데이터로 전환됩니다';
+        resetBtn.classList.add('hidden');
+      }
+    }
+
+    function refreshDashboard() {
+      const yearRows = filterByYear(allRows);
+      const stats = computeStats(yearRows);
+      updateKpis(stats);
+      updateCharts(stats);
+      updateCategoryFilter(yearRows);
+      applyTableFilter();
+      updateDataSourceUI();
+    }
+
+    function saveToStorage() {
+      if (dataSource.type !== 'excel') {
+        localStorage.removeItem(STORAGE_KEY);
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        fileName: dataSource.fileName,
+        rows: allRows.map(r => ({
+          ...r,
+          date: r.date.toISOString(),
+          doneDate: r.doneDate ? r.doneDate.toISOString() : null
+        }))
       }));
     }
-    searchInput.addEventListener('input', applyFilter);
-    categoryFilter.addEventListener('change', applyFilter);
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        allRows = data.rows.map(r => ({
+          ...r,
+          date: new Date(r.date),
+          doneDate: r.doneDate ? new Date(r.doneDate) : null
+        }));
+        dataSource = { type: 'excel', fileName: data.fileName };
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function loadRows(rows, source) {
+      allRows = rows;
+      dataSource = source;
+      updatePeriodOptions(allRows);
+      refreshDashboard();
+      saveToStorage();
+    }
+
+    function downloadTemplate() {
+      const sample = [
+        { '접수번호': 'LG-2026-0001', '안건명': '해외 공급사 NDA 검토 요청', '요청부서': '구매팀', '카테고리': '계약 검토', '진행상태': '답변 완료', '중요도': '높음', '접수일': '2026-01-15', '완료일': '2026-01-22' },
+        { '접수번호': 'LG-2026-0002', '안건명': 'M&A 실사 법률 리스크 검토', '요청부서': '경영기획팀', '카테고리': '인수합병(M&A)', '진행상태': '진행 중', '중요도': '높음', '접수일': '2026-02-03', '완료일': '' },
+        { '접수번호': 'LG-2026-0003', '안건명': '공정위 자료제출 명령 대응', '요청부서': '마케팅팀', '카테고리': '공정거래', '진행상태': '검토 대기', '중요도': '보통', '접수일': '2026-03-10', '완료일': '' },
+        { '접수번호': 'LG-2026-0004', '안건명': '임직원 취업규칙 개정 자문', '요청부서': '인사팀', '카테고리': '일반 자문', '진행상태': '답변 완료', '중요도': '보통', '접수일': '2026-04-05', '완료일': '2026-04-18' },
+        { '접수번호': 'LG-2026-0005', '안건명': '경쟁사 특허 침해 대응 검토', '요청부서': '생산관리팀', '카테고리': '소송/분쟁', '진행상태': '진행 중', '중요도': '높음', '접수일': '2026-05-20', '완료일': '' }
+      ];
+      const ws = XLSX.utils.json_to_sheet(sample);
+      ws['!cols'] = [{ wch: 14 }, { wch: 32 }, { wch: 12 }, { wch: 16 }, { wch: 10 }, { wch: 8 }, { wch: 12 }, { wch: 12 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '법무요청');
+      XLSX.writeFile(wb, '법무게시판_업로드양식.xlsx');
+    }
+
+    // 이벤트
+    document.getElementById('excelInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const rows = parseExcelRows(ev.target.result);
+          loadRows(rows, { type: 'excel', fileName: file.name });
+          showToast(file.name + ' · ' + rows.length + '건 반영 완료');
+        } catch (err) {
+          showToast(err.message || '엑셀 읽기 오류', true);
+        }
+        e.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    document.getElementById('downloadTemplateBtn').addEventListener('click', downloadTemplate);
+    document.getElementById('downloadTemplateModalBtn').addEventListener('click', downloadTemplate);
+    document.getElementById('resetDataBtn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      loadRows(buildSampleRows(), { type: 'sample', fileName: null });
+      showToast('샘플 데이터로 되돌렸습니다.');
+    });
+    document.getElementById('periodSelect').addEventListener('change', refreshDashboard);
+    document.getElementById('searchInput').addEventListener('input', applyTableFilter);
+    document.getElementById('categoryFilter').addEventListener('change', applyTableFilter);
+
+    document.getElementById('formatHelpBtn').addEventListener('click', () => {
+      document.getElementById('formatModal').classList.remove('hidden');
+      document.getElementById('formatModal').classList.add('flex');
+    });
+    document.getElementById('closeModalBtn').addEventListener('click', () => {
+      document.getElementById('formatModal').classList.add('hidden');
+      document.getElementById('formatModal').classList.remove('flex');
+    });
+    document.getElementById('formatModal').addEventListener('click', (e) => {
+      if (e.target.id === 'formatModal') {
+        e.target.classList.add('hidden');
+        e.target.classList.remove('flex');
+      }
+    });
+
+    // 초기화
+    (function init() {
+      const now = new Date();
+      const days = ['일','월','화','수','목','금','토'];
+      document.getElementById('todayLabel').textContent =
+        now.getFullYear() + '. ' + String(now.getMonth() + 1).padStart(2, '0') + '. ' + String(now.getDate()).padStart(2, '0') + ' (' + days[now.getDay()] + ')';
+
+      if (!loadFromStorage()) {
+        allRows = buildSampleRows();
+        dataSource = { type: 'sample', fileName: null };
+      }
+      updatePeriodOptions(allRows);
+      refreshDashboard();
+    })();
   </script>
 </body>
 </html>
