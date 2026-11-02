@@ -1,3 +1,3 @@
 @echo off
 chcp 65001 >nul
-start "" "%~dp0index.html"
+start "" "https://asiaraya62-lang.github.io/legal-dashboard/"
